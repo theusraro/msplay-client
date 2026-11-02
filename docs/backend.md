@@ -12,7 +12,7 @@ A função exige um JWT válido do Supabase Auth e confirma no banco que o perfi
 
 1. Instale o Supabase CLI.
 2. Autentique o CLI e vincule o projeto pelo ID configurado em `supabase/config.toml`.
-3. Configure os segredos da função no projeto Supabase: `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`.
+3. Use as variáveis padrão disponibilizadas no ambiente das Edge Functions do projeto Supabase. Não copie chaves privadas para o repositório.
 4. Publique `admin-api` com o Supabase CLI.
 5. Teste com o JWT do administrador e confirme que um usuário comum recebe HTTP 403.
 
