@@ -21,18 +21,20 @@ Deno.serve(async (req) => {
     return json({ error: "Method not allowed" }, 405);
   }
 
+  const authorization = req.headers.get("Authorization");
+  const bearerMatch = authorization?.match(/^Bearer\s+(.+)$/i);
+  const token = bearerMatch?.[1]?.trim();
+
+  if (!token) {
+    return json({ error: "Unauthorized: bearer token required" }, 401);
+  }
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const authorization = req.headers.get("Authorization");
 
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !authorization) {
-    return json({ error: "Server configuration or authorization missing" }, 500);
-  }
-
-  const token = authorization.replace(/^Bearer\s+/i, "");
-  if (!token || token === authorization) {
-    return json({ error: "Unauthorized" }, 401);
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json({ error: "Server configuration missing" }, 500);
   }
 
   const authClient = createClient(supabaseUrl, anonKey, {
@@ -41,7 +43,7 @@ Deno.serve(async (req) => {
 
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) {
-    return json({ error: "Unauthorized" }, 401);
+    return json({ error: "Unauthorized: invalid or expired token" }, 401);
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -85,13 +87,17 @@ Deno.serve(async (req) => {
       return json({ error: error.message }, 400);
     }
 
-    await adminClient.from("audit_logs").insert({
+    const { error: auditError } = await adminClient.from("audit_logs").insert({
       actor_user_id: authData.user.id,
       action: "user_invited",
       target_type: "user",
       target_id: data.user.id,
       metadata: { email },
     });
+
+    if (auditError) {
+      return json({ error: "User invited but audit logging failed" }, 500);
+    }
 
     return json({ user_id: data.user.id, status: "invited" }, 201);
   }
